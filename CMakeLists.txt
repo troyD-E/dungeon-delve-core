@@ -107,6 +107,11 @@ add_subdirectory(labs/week03_same_problem_twice)
 add_subdirectory(labs/week04_kill_the_switch)
 
 # ---------------------------------------------------------------------------
+# Week 5 — Generic and Non-Generic, Side by Side.
+# ---------------------------------------------------------------------------
+add_subdirectory(labs/Week05/labs/week05_generic_side_by_side)
+
+# ---------------------------------------------------------------------------
 # Tests.
 # ---------------------------------------------------------------------------
 enable_testing()

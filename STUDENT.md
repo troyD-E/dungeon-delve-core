@@ -49,3 +49,4 @@ line costs you five seconds.
 |11/07/26| 'build 03'| Build 03 hierarchy is complete|
 |11/13/26| 'Lab 04 | lab 04 has been added and completed|
 |11/14/26| 'build 04| build 04 polymorphism is complete
+|11/20/26| 'Lab 05'| lab 05 has been completed and implemented|

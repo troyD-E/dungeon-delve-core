@@ -22,10 +22,120 @@
 #define DUNGEON_DELVE_H
 
 #include <cstddef>
+#include <algorithm>
+#include <functional>
 #include <iosfwd>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
+
+template <typename T>
+class Registry {
+public:
+    bool insert(std::string key, T value)
+    {
+        return entries_.emplace(std::move(key), std::move(value)).second;
+    }
+
+    T* find(std::string_view key)
+    {
+        const auto entry = entries_.find(key);
+        return entry == entries_.end() ? nullptr : &entry->second;
+    }
+
+    const T* find(std::string_view key) const
+    {
+        const auto entry = entries_.find(key);
+        return entry == entries_.end() ? nullptr : &entry->second;
+    }
+
+    std::size_t count(std::string_view key) const
+    {
+        return entries_.count(key);
+    }
+
+    std::size_t size() const { return entries_.size(); }
+    bool empty() const { return entries_.empty(); }
+
+    auto begin() { return entries_.begin(); }
+    auto end() { return entries_.end(); }
+    auto begin() const { return entries_.begin(); }
+    auto end() const { return entries_.end(); }
+
+private:
+    std::map<std::string, T, std::less<>> entries_;
+};
+
+template <typename T>
+class Pool {
+public:
+    using iterator = typename std::vector<T>::iterator;
+    using const_iterator = typename std::vector<T>::const_iterator;
+
+    void push_back(const T& value) { values_.push_back(value); }
+    void push_back(T&& value) { values_.push_back(std::move(value)); }
+
+    template <typename... Args>
+    T& emplace_back(Args&&... args)
+    {
+        return values_.emplace_back(std::forward<Args>(args)...);
+    }
+
+    T& operator[](std::size_t index) { return values_[index]; }
+    const T& operator[](std::size_t index) const { return values_[index]; }
+    T& at(std::size_t index) { return values_.at(index); }
+    const T& at(std::size_t index) const { return values_.at(index); }
+
+    std::size_t size() const { return values_.size(); }
+    std::size_t capacity() const { return values_.capacity(); }
+    bool empty() const { return values_.empty(); }
+    void reserve(std::size_t count) { values_.reserve(count); }
+
+    iterator begin() { return values_.begin(); }
+    iterator end() { return values_.end(); }
+    const_iterator begin() const { return values_.begin(); }
+    const_iterator end() const { return values_.end(); }
+
+private:
+    std::vector<T> values_;
+};
+
+class SpeciesTracker {
+public:
+    bool encounter(std::string_view species)
+    {
+        ++encounters_;
+        return species_.emplace(species).second;
+    }
+
+    std::size_t size() const { return species_.size(); }
+    std::size_t encounters() const { return encounters_; }
+    std::size_t duplicates_absorbed() const
+    {
+        return encounters_ - species_.size();
+    }
+
+private:
+    std::set<std::string, std::less<>> species_;
+    std::size_t encounters_ = 0;
+};
+
+struct LootEntry {
+    std::string name;
+    int value = 0;
+};
+
+struct LegacyLootBridge {
+    static int load(Pool<LootEntry>& out);
+    static int load(const char* const* names, const int* values,
+                    std::size_t count, Pool<LootEntry>& out);
+    static int store(const Pool<LootEntry>& entries, const char** names,
+                     int* values, std::size_t capacity);
+};
 
 class Coin {
 public:
@@ -194,8 +304,22 @@ public:
     void add(const Entity& entity);
     void describe_all() const;
 
+    template <typename Comparator>
+    std::vector<const Entity*> sorted_by(Comparator comparator) const
+    {
+        std::vector<const Entity*> result = entities_;
+        std::stable_sort(result.begin(), result.end(), comparator);
+        return result;
+    }
+
 private:
     std::vector<const Entity*> entities_;
+};
+
+bool compare_entities_by_name(const Entity* lhs, const Entity* rhs);
+
+struct ByHP {
+    bool operator()(const Entity* lhs, const Entity* rhs) const;
 };
 
 class EncounterMath {
@@ -226,8 +350,8 @@ using MonsterPtr  = std::unique_ptr<Monster>;
 using HeroPtr     = std::unique_ptr<Hero>;
 using MerchantPtr = std::unique_ptr<Merchant>;
 
-using Wave     = std::vector<MonsterPtr>;
-using Bestiary = std::vector<MonsterPtr>;
+using Wave     = Pool<MonsterPtr>;
+using Bestiary = Registry<MonsterPtr>;
 
 struct AbilityContext {
     Combatant& actor;

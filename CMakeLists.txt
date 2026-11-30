@@ -112,12 +112,20 @@ add_subdirectory(labs/week04_kill_the_switch)
 add_subdirectory(labs/Week05/labs/week05_generic_side_by_side)
 
 # ---------------------------------------------------------------------------
+# Week 5 discussion — container timing harness.
+# ---------------------------------------------------------------------------
+add_executable(container_benchmark labs/Week05/container_benchmark.cpp)
+
+# ---------------------------------------------------------------------------
 # Tests.
 # ---------------------------------------------------------------------------
 enable_testing()
 
 add_executable(regression tests/regression.cpp)
 target_link_libraries(regression PRIVATE dd_engine dd_sanitize_flags)
+
+add_executable(build05_data_layer_tests tests/build05_data_layer.cpp)
+target_link_libraries(build05_data_layer_tests PRIVATE dd_engine dd_sanitize_flags)
 
 add_test(NAME encounter_resolves
          COMMAND regression encounter_resolves)
@@ -127,6 +135,9 @@ add_test(NAME loot_table_intact
 
 add_test(NAME roster_survives_reallocation
          COMMAND regression roster_survives_reallocation)
+
+add_test(NAME build05_data_layer
+         COMMAND build05_data_layer_tests)
 
 # Leak detection is deliberately OFF for these three tests.
 #

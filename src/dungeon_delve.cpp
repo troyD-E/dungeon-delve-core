@@ -230,6 +230,22 @@ void Roster::add(const Entity& entity)
     entities_.push_back(&entity);
 }
 
+bool compare_entities_by_name(const Entity* lhs, const Entity* rhs)
+{
+    return std::strcmp(lhs->name, rhs->name) < 0;
+}
+
+bool ByHP::operator()(const Entity* lhs, const Entity* rhs) const
+{
+    const auto* lhs_combatant = dynamic_cast<const Combatant*>(lhs);
+    const auto* rhs_combatant = dynamic_cast<const Combatant*>(rhs);
+    const int lhs_hp = lhs_combatant == nullptr ? 0 : lhs_combatant->hp;
+    const int rhs_hp = rhs_combatant == nullptr ? 0 : rhs_combatant->hp;
+    if (lhs_hp != rhs_hp)
+        return lhs_hp > rhs_hp;
+    return compare_entities_by_name(lhs, rhs);
+}
+
 void Roster::describe_all() const
 {
     for (const Entity* entity : entities_) {
@@ -296,6 +312,55 @@ static const char* LOOT_TABLE[LOOT_COUNT] = {
 static int LOOT_VALUE[LOOT_COUNT] = {
     4, 6, 1, 12, 3, 8, 15, 5, 7, 2, 3, 20
 };
+
+static const Registry<int>& loot_value_index()
+{
+    static const Registry<int> index = [] {
+        Registry<int> values;
+        for (int i = 0; i < LOOT_COUNT; ++i)
+            values.insert(LOOT_TABLE[i], LOOT_VALUE[i]);
+        return values;
+    }();
+    return index;
+}
+
+int LegacyLootBridge::load(Pool<LootEntry>& out)
+{
+    return load(LOOT_TABLE, LOOT_VALUE, LOOT_COUNT, out);
+}
+
+int LegacyLootBridge::load(const char* const* names, const int* values,
+                           std::size_t count, Pool<LootEntry>& out)
+{
+    if ((names == nullptr || values == nullptr) && count != 0)
+        return -1;
+
+    for (std::size_t i = 0; i < count; ++i) {
+        if (names[i] == nullptr)
+            return -1;
+    }
+
+    out.reserve(out.size() + count);
+    for (std::size_t i = 0; i < count; ++i)
+        out.emplace_back(LootEntry{names[i], values[i]});
+
+    return static_cast<int>(count);
+}
+
+int LegacyLootBridge::store(const Pool<LootEntry>& entries, const char** names,
+                            int* values, std::size_t capacity)
+{
+    if (capacity < entries.size() ||
+        ((names == nullptr || values == nullptr) && !entries.empty()))
+        return -1;
+
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        names[i] = entries[i].name.c_str();
+        values[i] = entries[i].value;
+    }
+
+    return static_cast<int>(entries.size());
+}
 
 /* ---------------------------------------------------------------------------
    Allocation helpers.
@@ -376,11 +441,10 @@ const char* roll_loot()
 
 int loot_value_of(const char* loot_name)
 {
-    for (int i = 0; i < LOOT_COUNT; i++) {
-        if (std::strcmp(LOOT_TABLE[i], loot_name) == 0)
-            return LOOT_VALUE[i];
-    }
-    return 0;
+    if (loot_name == nullptr)
+        return 0;
+    const int* value = loot_value_index().find(loot_name);
+    return value == nullptr ? 0 : *value;
 }
 
 /* ---------------------------------------------------------------------------
@@ -686,35 +750,31 @@ static int resolve_actions(std::vector<AbilityAction>& actions)
 /* Returns a non-owning pointer; the Bestiary retains ownership. */
 Monster* find_in_bestiary(Bestiary& bestiary, const char* species)
 {
-    for (size_t i = 0; i < bestiary.size(); i++) {
-        if (std::strcmp(bestiary[i]->species, species) == 0)
-            return raw(bestiary[i]); /* non-owning; bestiary retains ownership */
-    }
-    return nullptr;
+    if (species == nullptr)
+        return nullptr;
+    MonsterPtr* prototype = bestiary.find(species);
+    return prototype == nullptr ? nullptr : raw(*prototype);
 }
 
 int count_species_in_bestiary(Bestiary& bestiary, const char* species)
 {
-    int n = 0;
-    for (size_t i = 0; i < bestiary.size(); i++) {
-        if (std::strcmp(bestiary[i]->species, species) == 0)
-            n++;
-    }
-    return n;
+    return species == nullptr ? 0 : static_cast<int>(bestiary.count(species));
 }
 
 Bestiary build_bestiary()
 {
     Bestiary b;
-    b.push_back(make_monster("Kobold",      "kobold",    12,  4, 1,  6, ABIL_BITE));
-    b.push_back(make_monster("Goblin",      "goblin",    10,  3, 0,  5, ABIL_NONE));
-    b.push_back(make_monster("Cave Bat",    "bat",        5,  2, 0,  1, ABIL_BITE));
-    b.push_back(make_monster("Hex Adept",   "adept",     14,  3, 1, 11, ABIL_HEX));
-    b.push_back(make_monster("Bone Priest", "priest",    16,  4, 2, 14, ABIL_MEND));
-    b.push_back(make_monster("Warg",        "warg",      18,  6, 1, 10, ABIL_CLEAVE));
-    b.push_back(make_monster("Brood Mother","brood",     22,  5, 2, 18, ABIL_SUMMON));
-    b.push_back(make_monster("Shield Ogre", "ogre",      26,  7, 3, 21, ABIL_GUARD));
-    b.push_back(make_monster("Pack Leader", "packleader",20,  5, 1, 16, ABIL_RALLY));
+    MonsterPtr kobold = make_monster("Kobold", "kobold", 12, 4, 1, 6, ABIL_BITE);
+    kobold->attack_dice = 3;
+    b.insert("kobold", std::move(kobold));
+    b.insert("goblin", make_monster("Goblin", "goblin", 10, 3, 0, 5, ABIL_NONE));
+    b.insert("bat", make_monster("Cave Bat", "bat", 5, 2, 0, 1, ABIL_BITE));
+    b.insert("adept", make_monster("Hex Adept", "adept", 14, 3, 1, 11, ABIL_HEX));
+    b.insert("priest", make_monster("Bone Priest", "priest", 16, 4, 2, 14, ABIL_MEND));
+    b.insert("warg", make_monster("Warg", "warg", 18, 6, 1, 10, ABIL_CLEAVE));
+    b.insert("brood", make_monster("Brood Mother", "brood", 22, 5, 2, 18, ABIL_SUMMON));
+    b.insert("ogre", make_monster("Shield Ogre", "ogre", 26, 7, 3, 21, ABIL_GUARD));
+    b.insert("packleader", make_monster("Pack Leader", "packleader", 20, 5, 1, 16, ABIL_RALLY));
     return b;
 }
 
@@ -723,9 +783,11 @@ MonsterPtr spawn_from_bestiary(Bestiary& bestiary, const char* species)
     Monster* proto = find_in_bestiary(bestiary, species); /* non-owning */
     if (proto == nullptr) return MonsterPtr{};
 
-    return make_monster(proto->name, proto->species, proto->max_hp,
-                        proto->strength, proto->armor, proto->gold_drop.value(),
-                        *proto->ability);
+    MonsterPtr spawned = make_monster(
+        proto->name, proto->species, proto->max_hp, proto->strength,
+        proto->armor, proto->gold_drop.value(), *proto->ability);
+    spawned->attack_dice = proto->attack_dice;
+    return spawned;
 }
 
 /* ---------------------------------------------------------------------------
@@ -1050,12 +1112,13 @@ void print_wave(Wave& wave)
 void print_bestiary(Bestiary& bestiary)
 {
     std::printf("\nBestiary (%d entries):\n", (int)bestiary.size());
-    for (size_t i = 0; i < bestiary.size(); i++) {
+    for (const auto& [species, monster] : bestiary) {
+        (void)species;
         std::printf("  %-14s %-11s %3d HP  str %-2d  armor %-2d  gold %-3d  %s\n",
-                    bestiary[i]->name, bestiary[i]->species,
-                    bestiary[i]->max_hp, bestiary[i]->strength,
-                    bestiary[i]->armor, bestiary[i]->gold_drop.value(),
-                    bestiary[i]->ability->describe());
+                    monster->name, monster->species,
+                    monster->max_hp, monster->strength,
+                    monster->armor, monster->gold_drop.value(),
+                    monster->ability->describe());
     }
 }
 

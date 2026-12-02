@@ -117,6 +117,26 @@ add_subdirectory(labs/Week05/labs/week05_generic_side_by_side)
 add_executable(container_benchmark labs/Week05/container_benchmark.cpp)
 
 # ---------------------------------------------------------------------------
+# Week 6 — Two Traversals, One Tree.
+# ---------------------------------------------------------------------------
+set(WEEK06_TRAVERSALS_DIR
+    ${CMAKE_CURRENT_SOURCE_DIR}/labs/Week06/labs/week06_two_traversals)
+
+add_executable(two_traversals
+    ${WEEK06_TRAVERSALS_DIR}/two_traversals.cpp
+    ${WEEK06_TRAVERSALS_DIR}/traversals.cpp
+    ${WEEK06_TRAVERSALS_DIR}/bestiary_tree.cpp)
+target_include_directories(two_traversals PRIVATE ${WEEK06_TRAVERSALS_DIR})
+target_link_libraries(two_traversals PRIVATE dd_sanitize_flags)
+
+add_executable(two_traversals_tests
+    ${WEEK06_TRAVERSALS_DIR}/tests.cpp
+    ${WEEK06_TRAVERSALS_DIR}/traversals.cpp
+    ${WEEK06_TRAVERSALS_DIR}/bestiary_tree.cpp)
+target_include_directories(two_traversals_tests PRIVATE ${WEEK06_TRAVERSALS_DIR})
+target_link_libraries(two_traversals_tests PRIVATE dd_sanitize_flags)
+
+# ---------------------------------------------------------------------------
 # Tests.
 # ---------------------------------------------------------------------------
 enable_testing()
@@ -138,6 +158,9 @@ add_test(NAME roster_survives_reallocation
 
 add_test(NAME build05_data_layer
          COMMAND build05_data_layer_tests)
+
+add_test(NAME two_traversals
+         COMMAND two_traversals_tests)
 
 # Leak detection is deliberately OFF for these three tests.
 #

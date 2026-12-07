@@ -248,8 +248,156 @@ public:
     int strength = 0;
     int armor = 0;
     int attack_dice = 2;
+    int initiative = 0;
 
     virtual int take_damage(int incoming);
+};
+
+struct InventoryItem {
+    int id = 0;
+    int quantity = 0;
+};
+
+class InventoryList {
+public:
+    InventoryList() = default;
+    ~InventoryList();
+
+    InventoryList(const InventoryList&) = delete;
+    InventoryList& operator=(const InventoryList&) = delete;
+    InventoryList(InventoryList&&) = delete;
+    InventoryList& operator=(InventoryList&&) = delete;
+
+    // Items are prepended; duplicate IDs are allowed.
+    void insert(InventoryItem item);
+    bool remove(int id, InventoryItem* removed = nullptr);
+    const InventoryItem* find(int id) const;
+    void traverse(void (*visitor)(const InventoryItem&, void*),
+                  void* context) const;
+    std::size_t size() const { return size_; }
+    bool empty() const { return head_ == nullptr; }
+    void clear();
+
+private:
+    struct Node {
+        InventoryItem item;
+        Node* next;
+    };
+
+    Node* head_ = nullptr;
+    std::size_t size_ = 0;
+};
+
+struct CombatAction {
+    Combatant* target = nullptr; // Non-owning; the target must outlive this action.
+    int previous_hp = 0;
+};
+
+class ActionStack {
+public:
+    ActionStack() = default;
+    ~ActionStack();
+
+    ActionStack(const ActionStack&) = delete;
+    ActionStack& operator=(const ActionStack&) = delete;
+    ActionStack(ActionStack&&) = delete;
+    ActionStack& operator=(ActionStack&&) = delete;
+
+    // Record the target's HP immediately before the action is applied.
+    void push(Combatant& target, int previous_hp);
+    bool pop(CombatAction& action);
+    bool peek(CombatAction& action) const;
+    std::size_t undo_last_n(std::size_t count);
+    std::size_t size() const { return size_; }
+    bool empty() const { return top_ == nullptr; }
+    void clear();
+
+private:
+    struct Node {
+        CombatAction action;
+        Node* next;
+    };
+
+    Node* top_ = nullptr;
+    std::size_t size_ = 0;
+};
+
+struct Turn {
+    Combatant* combatant = nullptr; // Non-owning; the combatant must outlive this turn.
+    int initiative = 0;
+};
+
+class TurnQueue {
+public:
+    TurnQueue() = default;
+    ~TurnQueue();
+
+    TurnQueue(const TurnQueue&) = delete;
+    TurnQueue& operator=(const TurnQueue&) = delete;
+    TurnQueue(TurnQueue&&) = delete;
+    TurnQueue& operator=(TurnQueue&&) = delete;
+
+    // Higher initiative runs first; equal initiatives retain enqueue order.
+    void enqueue(Combatant& combatant, int initiative);
+    bool dequeue(Turn& turn);
+    bool front(Turn& turn) const;
+    std::size_t size() const { return size_; }
+    bool empty() const { return front_ == nullptr; }
+    void clear();
+
+private:
+    struct Node {
+        Turn turn;
+        Node* next;
+    };
+
+    Node* front_ = nullptr;
+    Node* rear_ = nullptr;
+    std::size_t size_ = 0;
+};
+
+struct Skill {
+    int id = 0;
+    int rank = 0;
+};
+
+class SkillTree {
+public:
+    SkillTree() = default;
+    ~SkillTree();
+
+    SkillTree(const SkillTree&) = delete;
+    SkillTree& operator=(const SkillTree&) = delete;
+    SkillTree(SkillTree&&) = delete;
+    SkillTree& operator=(SkillTree&&) = delete;
+
+    // Skill IDs are unique; duplicate insertion is rejected.
+    bool insert(Skill skill);
+    const Skill* find(int id) const;
+    void in_order_recursive(void (*visitor)(const Skill&, void*),
+                            void* context) const;
+    void in_order_iterative(void (*visitor)(const Skill&, void*),
+                            void* context) const;
+    std::size_t size() const { return size_; }
+    bool empty() const { return root_ == nullptr; }
+    void clear();
+
+private:
+    struct Node {
+        Skill skill;
+        Node* left;
+        Node* right;
+    };
+
+    struct TraversalFrame;
+
+    static void visit_recursive(const Node* node,
+                                void (*visitor)(const Skill&, void*),
+                                void* context);
+
+    Node* root_ = nullptr;
+    Node* rightmost_ = nullptr; // Non-owning pointer into the owned tree.
+    std::size_t size_ = 0;
 };
 
 class Lootable : public virtual Entity {

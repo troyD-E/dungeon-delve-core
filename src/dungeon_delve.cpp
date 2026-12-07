@@ -31,6 +31,308 @@
 #include <utility>
 #include <vector>
 
+InventoryList::~InventoryList()
+{
+    clear();
+}
+
+void InventoryList::insert(InventoryItem item)
+{
+    head_ = new Node{item, head_};
+    ++size_;
+}
+
+bool InventoryList::remove(int id, InventoryItem* removed)
+{
+    Node** link = &head_;
+    while (*link != nullptr && (*link)->item.id != id)
+        link = &(*link)->next;
+
+    if (*link == nullptr)
+        return false;
+
+    Node* node = *link;
+    *link = node->next;
+    if (removed != nullptr)
+        *removed = node->item;
+    delete node;
+    --size_;
+    return true;
+}
+
+const InventoryItem* InventoryList::find(int id) const
+{
+    for (const Node* node = head_; node != nullptr; node = node->next) {
+        if (node->item.id == id)
+            return &node->item;
+    }
+    return nullptr;
+}
+
+void InventoryList::traverse(void (*visitor)(const InventoryItem&, void*),
+                             void* context) const
+{
+    if (visitor == nullptr)
+        throw std::invalid_argument("InventoryList traversal requires a visitor");
+
+    for (const Node* node = head_; node != nullptr; node = node->next)
+        visitor(node->item, context);
+}
+
+void InventoryList::clear()
+{
+    while (head_ != nullptr) {
+        Node* node = head_;
+        head_ = head_->next;
+        delete node;
+    }
+    size_ = 0;
+}
+
+ActionStack::~ActionStack()
+{
+    clear();
+}
+
+void ActionStack::push(Combatant& target, int previous_hp)
+{
+    top_ = new Node{CombatAction{&target, previous_hp}, top_};
+    ++size_;
+}
+
+bool ActionStack::pop(CombatAction& action)
+{
+    if (top_ == nullptr)
+        return false;
+
+    Node* node = top_;
+    top_ = node->next;
+    action = node->action;
+    delete node;
+    --size_;
+    return true;
+}
+
+bool ActionStack::peek(CombatAction& action) const
+{
+    if (top_ == nullptr)
+        return false;
+
+    action = top_->action;
+    return true;
+}
+
+std::size_t ActionStack::undo_last_n(std::size_t count)
+{
+    std::size_t undone = 0;
+    CombatAction action;
+    while (undone < count && pop(action)) {
+        action.target->hp = action.previous_hp;
+        ++undone;
+    }
+    return undone;
+}
+
+void ActionStack::clear()
+{
+    while (top_ != nullptr) {
+        Node* node = top_;
+        top_ = top_->next;
+        delete node;
+    }
+    size_ = 0;
+}
+
+TurnQueue::~TurnQueue()
+{
+    clear();
+}
+
+void TurnQueue::enqueue(Combatant& combatant, int initiative)
+{
+    Node* node = new Node{Turn{&combatant, initiative}, nullptr};
+    if (front_ == nullptr) {
+        front_ = node;
+        rear_ = node;
+    } else if (initiative > front_->turn.initiative) {
+        node->next = front_;
+        front_ = node;
+    } else {
+        Node* current = front_;
+        while (current->next != nullptr &&
+               current->next->turn.initiative >= initiative)
+            current = current->next;
+        node->next = current->next;
+        current->next = node;
+        if (node->next == nullptr)
+            rear_ = node;
+    }
+    ++size_;
+}
+
+bool TurnQueue::dequeue(Turn& turn)
+{
+    if (front_ == nullptr)
+        return false;
+
+    Node* node = front_;
+    front_ = node->next;
+    turn = node->turn;
+    delete node;
+    --size_;
+    if (front_ == nullptr)
+        rear_ = nullptr;
+    return true;
+}
+
+bool TurnQueue::front(Turn& turn) const
+{
+    if (front_ == nullptr)
+        return false;
+
+    turn = front_->turn;
+    return true;
+}
+
+void TurnQueue::clear()
+{
+    while (front_ != nullptr) {
+        Node* node = front_;
+        front_ = front_->next;
+        delete node;
+    }
+    rear_ = nullptr;
+    size_ = 0;
+}
+
+SkillTree::~SkillTree()
+{
+    clear();
+}
+
+bool SkillTree::insert(Skill skill)
+{
+    if (root_ == nullptr) {
+        root_ = new Node{skill, nullptr, nullptr};
+        rightmost_ = root_;
+        ++size_;
+        return true;
+    }
+
+    if (skill.id > rightmost_->skill.id) {
+        rightmost_->right = new Node{skill, nullptr, nullptr};
+        rightmost_ = rightmost_->right;
+        ++size_;
+        return true;
+    }
+
+    Node* parent = nullptr;
+    Node* current = root_;
+    while (current != nullptr) {
+        if (skill.id == current->skill.id)
+            return false;
+        parent = current;
+        current = skill.id < current->skill.id ? current->left : current->right;
+    }
+
+    Node* node = new Node{skill, nullptr, nullptr};
+    if (skill.id < parent->skill.id)
+        parent->left = node;
+    else
+        parent->right = node;
+    ++size_;
+    return true;
+}
+
+const Skill* SkillTree::find(int id) const
+{
+    const Node* current = root_;
+    while (current != nullptr) {
+        if (id == current->skill.id)
+            return &current->skill;
+        current = id < current->skill.id ? current->left : current->right;
+    }
+    return nullptr;
+}
+
+void SkillTree::visit_recursive(const Node* node,
+                                void (*visitor)(const Skill&, void*),
+                                void* context)
+{
+    if (node == nullptr)
+        return;
+    visit_recursive(node->left, visitor, context);
+    visitor(node->skill, context);
+    visit_recursive(node->right, visitor, context);
+}
+
+void SkillTree::in_order_recursive(void (*visitor)(const Skill&, void*),
+                                   void* context) const
+{
+    if (visitor == nullptr)
+        throw std::invalid_argument("SkillTree traversal requires a visitor");
+    visit_recursive(root_, visitor, context);
+}
+
+struct SkillTree::TraversalFrame {
+    const Node* node;
+    TraversalFrame* next;
+};
+
+void SkillTree::in_order_iterative(void (*visitor)(const Skill&, void*),
+                                   void* context) const
+{
+    if (visitor == nullptr)
+        throw std::invalid_argument("SkillTree traversal requires a visitor");
+
+    TraversalFrame* stack = nullptr;
+    struct StackCleanup {
+        TraversalFrame*& stack;
+        ~StackCleanup()
+        {
+            while (stack != nullptr) {
+                TraversalFrame* frame = stack;
+                stack = stack->next;
+                delete frame;
+            }
+        }
+    } cleanup{stack};
+
+    const Node* current = root_;
+    while (current != nullptr || stack != nullptr) {
+        while (current != nullptr) {
+            stack = new TraversalFrame{current, stack};
+            current = current->left;
+        }
+
+        TraversalFrame* frame = stack;
+        stack = stack->next;
+        current = frame->node;
+        delete frame;
+
+        visitor(current->skill, context);
+        current = current->right;
+    }
+}
+
+void SkillTree::clear()
+{
+    while (root_ != nullptr) {
+        if (root_->left != nullptr) {
+            Node* left = root_->left;
+            root_->left = left->right;
+            left->right = root_;
+            root_ = left;
+        } else {
+            Node* node = root_;
+            root_ = root_->right;
+            delete node;
+        }
+    }
+    rightmost_ = nullptr;
+    size_ = 0;
+}
+
 Coin::Coin(int amount) : amount_(amount)
 {
     if (amount < 0)
@@ -817,14 +1119,24 @@ int run_monster_round(Wave& wave, Hero& hero, int verbose,
                       std::vector<std::string>* acted_names)
 {
     int total = 0;
+    TurnQueue initiative;
+    size_t queued = 0;
 
-    /* Index iteration stays valid when a summon grows the wave; appended monsters
-       continue to take a turn this round, matching the existing encounter flow. */
-    for (size_t i = 0; i < wave.size(); ++i) {
-        Monster* m = raw(wave[i]); /* non-owning; the Wave owns the monster */
+    const auto enqueue_new_monsters = [&]() {
+        while (queued < wave.size()) {
+            Monster* monster = raw(wave[queued]);
+            if (!monster->is_dead)
+                initiative.enqueue(*monster, monster->initiative);
+            ++queued;
+        }
+    };
+    enqueue_new_monsters();
 
-        if (m->is_dead) continue;
+    Turn turn;
+    while (initiative.dequeue(turn)) {
         if (hero.hp <= 0) break;
+        auto* m = static_cast<Monster*>(turn.combatant);
+        if (m->is_dead) continue;
 
         if (acted_names != nullptr)
             acted_names->push_back(std::string(m->name));
@@ -837,6 +1149,7 @@ int run_monster_round(Wave& wave, Hero& hero, int verbose,
         std::vector<AbilityAction> actions;
         actions.push_back({m->ability.get(), context});
         total += resolve_actions(actions);
+        enqueue_new_monsters();
     }
 
     return total;

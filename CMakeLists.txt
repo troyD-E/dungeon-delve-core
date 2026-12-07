@@ -147,6 +147,12 @@ target_link_libraries(regression PRIVATE dd_engine dd_sanitize_flags)
 add_executable(build05_data_layer_tests tests/build05_data_layer.cpp)
 target_link_libraries(build05_data_layer_tests PRIVATE dd_engine dd_sanitize_flags)
 
+add_executable(build06_structures_tests tests/build06_structures.cpp)
+target_link_libraries(build06_structures_tests PRIVATE dd_engine dd_sanitize_flags)
+
+add_executable(build06_complexity_benchmark src/complexity_benchmark.cpp)
+target_link_libraries(build06_complexity_benchmark PRIVATE dd_engine)
+
 add_test(NAME encounter_resolves
          COMMAND regression encounter_resolves)
 
@@ -161,6 +167,9 @@ add_test(NAME build05_data_layer
 
 add_test(NAME two_traversals
          COMMAND two_traversals_tests)
+
+add_test(NAME build06_structures
+         COMMAND build06_structures_tests)
 
 # Leak detection is deliberately OFF for these three tests.
 #

@@ -38,6 +38,17 @@
         "CMAKE_CXX_STANDARD": "20",
         "DD_SANITIZE": "OFF"
       }
+    },
+    {
+      "name": "engine-only",
+      "displayName": "Engine only -- no front end",
+      "description": "Builds and tests the engine without the UI.",
+      "binaryDir": "${sourceDir}/build/engine-only",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "DD_SANITIZE": "ON",
+        "DD_BUILD_UI": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -53,6 +64,10 @@
       "name": "course-debug-msvc",
       "configurePreset": "course-debug-msvc",
       "configuration": "Debug"
+    },
+    {
+      "name": "engine-only",
+      "configurePreset": "engine-only"
     }
   ],
   "testPresets": [
@@ -74,6 +89,13 @@
       "name": "course-debug-msvc",
       "configurePreset": "course-debug-msvc",
       "configuration": "Debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "engine-only",
+      "configurePreset": "engine-only",
       "output": {
         "outputOnFailure": true
       }

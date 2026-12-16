@@ -1,5 +1,6 @@
 build/
 out/
+/IS_267_Build07_Front_End_Scaffold/
 .vs/
 .vscode/*
 # ...but the three shared editor files ARE part of the course setup, so every

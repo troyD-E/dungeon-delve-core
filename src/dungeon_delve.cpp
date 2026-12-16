@@ -1018,6 +1018,20 @@ const Ability& ABIL_SUMMON = summon_prototype;
 const Ability& ABIL_GUARD = guard_prototype;
 const Ability& ABIL_RALLY = rally_prototype;
 
+const Registry<AbilityRegistration>& ability_registry()
+{
+    static const Registry<AbilityRegistration> registry = [] {
+        Registry<AbilityRegistration> abilities;
+        abilities.insert("cleave", {1, &ABIL_CLEAVE, true});
+        abilities.insert("mend", {2, &ABIL_MEND, false});
+        abilities.insert("guard", {3, &ABIL_GUARD, false});
+        abilities.insert("hex", {4, &ABIL_HEX, true});
+        abilities.insert("rally", {5, &ABIL_RALLY, true});
+        return abilities;
+    }();
+    return registry;
+}
+
 int resolve_ability(const Ability& ability, AbilityContext& context)
 {
     try {
@@ -1466,6 +1480,100 @@ Wave build_wave(Bestiary& bestiary, const char* a, const char* b, const char* c)
     return wave;
 }
 
+GameSession::GameSession()
+    : bestiary_(build_bestiary())
+{
+    dd_seed(9u);
+
+    HeroPtr ash = make_hero("Ash", 100, 1, 3);
+    ash->hp = 89;
+    party_.push_back(std::move(ash));
+
+    HeroPtr bree = make_hero("Bree", 100, 1, 2);
+    bree->hp = 84;
+    party_.push_back(std::move(bree));
+
+    wave_ = build_wave(bestiary_, "kobold", nullptr, nullptr);
+    status_ = "Choose an ability to take a turn.";
+}
+
+std::vector<const Hero*> GameSession::party() const
+{
+    std::vector<const Hero*> members;
+    members.reserve(party_.size());
+    for (const HeroPtr& hero : party_)
+        members.push_back(hero.get());
+    return members;
+}
+
+std::vector<const Monster*> GameSession::encounter() const
+{
+    std::vector<const Monster*> monsters;
+    monsters.reserve(wave_.size());
+    for (const MonsterPtr& monster : wave_) {
+        if (monster && !monster->is_dead)
+            monsters.push_back(monster.get());
+    }
+    return monsters;
+}
+
+const std::string& GameSession::status() const
+{
+    return status_;
+}
+
+void GameSession::perform_ability(int ability_id)
+{
+    const AbilityRegistration* selected = nullptr;
+    for (const auto& [key, registration] : ability_registry()) {
+        (void)key;
+        if (registration.id == ability_id) {
+            selected = &registration;
+            break;
+        }
+    }
+
+    if (selected == nullptr)
+        return;
+
+    if (party_.empty() || wave_is_cleared(wave_)) {
+        status_ = "No active encounter.";
+        return;
+    }
+
+    Hero& actor = *party_[active_hero_];
+    if (actor.hp <= 0) {
+        status_ = "The active hero cannot act.";
+        return;
+    }
+
+    Combatant* target = &actor;
+    if (selected->hostile) {
+        for (const MonsterPtr& monster : wave_) {
+            if (monster && !monster->is_dead) {
+                target = monster.get();
+                break;
+            }
+        }
+    }
+
+    try {
+        AbilityContext context{actor, *target, wave_, 0, nullptr, nullptr};
+        resolve_ability(*selected->ability, context);
+
+        if (!wave_is_cleared(wave_))
+            run_monster_round(wave_, actor, 0, nullptr);
+
+        ++turns_taken_;
+        active_hero_ = (active_hero_ + 1) % party_.size();
+        status_ = std::string(actor.name) + " used " +
+                  selected->ability->describe() + " (turn " +
+                  std::to_string(turns_taken_) + ").";
+    } catch (const std::exception& error) {
+        status_ = error.what();
+    }
+}
+
 static void print_ability_demo()
 {
     struct SeedRestore {
@@ -1488,10 +1596,12 @@ static void print_ability_demo()
 
 int run_campaign(int verbose)
 {
-    if (verbose)
-        print_ability_demo();
-
     print_banner();
+
+    if (verbose) {
+        std::printf("\n");
+        print_ability_demo();
+    }
 
     Bestiary    bestiary = build_bestiary();
     HeroPtr     hero_owner = make_hero("Ash", 100, 10, 3);

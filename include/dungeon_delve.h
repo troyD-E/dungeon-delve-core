@@ -232,6 +232,14 @@ public:
     virtual int initial_uses() const { return 0; }
 };
 
+struct AbilityRegistration {
+    int id = 0;
+    const Ability* ability = nullptr;
+    bool hostile = false;
+};
+
+const Registry<AbilityRegistration>& ability_registry();
+
 class Entity : public virtual Describable {
 public:
     virtual ~Entity() = default;
@@ -586,6 +594,24 @@ int  run_monster_round(Wave& wave, Hero& hero, int verbose,
 int  run_hero_round(Wave& wave, Hero& hero, int verbose);
 int  run_encounter(Hero& hero, Wave& wave, int verbose);
 Wave build_wave(Bestiary& bestiary, const char* a, const char* b, const char* c);
+
+class GameSession {
+public:
+    GameSession();
+
+    std::vector<const Hero*> party() const;
+    std::vector<const Monster*> encounter() const;
+    const std::string& status() const;
+    void perform_ability(int ability_id);
+
+private:
+    Bestiary bestiary_;
+    std::vector<HeroPtr> party_;
+    Wave wave_;
+    std::size_t active_hero_ = 0;
+    int turns_taken_ = 0;
+    std::string status_;
+};
 
 /* Progression and the merchant. */
 int  xp_for_next_level(int level);

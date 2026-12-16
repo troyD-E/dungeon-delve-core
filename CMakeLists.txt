@@ -187,3 +187,23 @@ set_tests_properties(encounter_resolves loot_table_intact roster_survives_reallo
     PROPERTIES
         ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0:abort_on_error=0"
         TIMEOUT 60)
+
+# ---------------------------------------------------------------------------
+# The front end (Build 7). The engine and its tests remain independent of Qt.
+# ---------------------------------------------------------------------------
+option(DD_BUILD_UI "Build the Qt front end (Build 7)" ON)
+
+if(DD_BUILD_UI AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/ui/CMakeLists.txt)
+    add_subdirectory(ui)
+else()
+    message(STATUS "dungeon-delve: front end not built (DD_BUILD_UI=${DD_BUILD_UI})")
+endif()
+
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/ui/tests/port_tests.cpp)
+    add_executable(port_tests
+        ui/tests/port_tests.cpp
+        ui/student_adapter.cpp)
+    target_include_directories(port_tests PRIVATE include ui)
+    target_link_libraries(port_tests PRIVATE dd_engine dd_sanitize_flags)
+    add_test(NAME build07_port_contract COMMAND port_tests)
+endif()

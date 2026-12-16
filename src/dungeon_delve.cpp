@@ -1368,8 +1368,10 @@ HeroPtr load_hero(const char* path)
     }
     size_t n = std::strlen(line);
     if (n > 0 && line[n - 1] == '\n') line[n - 1] = '\0';
-    std::strncpy(h->name, line, 31);
-    h->name[31] = '\0';
+    n = std::strlen(line);
+    const size_t name_length = std::min(n, sizeof(h->name) - 1);
+    std::copy_n(line, name_length, h->name);
+    h->name[name_length] = '\0';
 
     if (std::fscanf(f, "%d", &hp) != 1
         || std::fscanf(f, "%d", &max_hp) != 1

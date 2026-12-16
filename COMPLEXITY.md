@@ -66,3 +66,10 @@ The O(1) accessors remain flat across the sizes. Their sub-microsecond values ar
 list head insertion likewise remain effectively constant time.Differences of a few nanoseconds come from allocation, cache state, and measurement noise.
 
 Both traversals are O(n), and their timings grow approximately linearly. The iterative version is consistently slower here because its explicit stack allocates and frees temporary linked frames, the recursive traversal uses the process call stack instead. That is a constant factor difference, not a Big-O disagreement. Small input sizes also make fixed timer and call overhead a larger fraction of the result, so their absolute timings should not be treated as portable benchmarks.
+
+## Final-package review
+
+These measurements and conclusions remain representative of the implemented
+structures. Build 7 added a presentation port and session wrapper, but did not
+change the measured structure implementations, so no complexity predictions
+required revision for the final package.

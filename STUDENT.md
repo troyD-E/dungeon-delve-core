@@ -54,3 +54,4 @@ line costs you five seconds.
 |12/2/26| 'Lab 06'| lab 06 has been completed and implemented|
 |12/7/26| 'build 06'| build 06 and its tests are implmented|
 |12/16/26| 'build 07'| "Build 7: the front end"|
+|12/16/26| `final`| Final package documentation and release verification|
